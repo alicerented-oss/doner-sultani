@@ -1,0 +1,306 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Sultan Barrack Han — Hatay Döner Fermanı</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root{
+    --ink:#2a1a10; --paper:#f3e6c8; --paper2:#e8d6ad; --red:#9b1c1c; --gold:#b8860b;
+    --green:#2f6b3a; --muted:#7a6248;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:#3b2414;color:var(--ink);font-family:Georgia,"Times New Roman",serif;}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px;}
+  header{background:var(--paper);border:3px double var(--gold);padding:12px 18px;display:flex;
+    justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+  h1{margin:0;font-size:24px;color:var(--red);letter-spacing:.5px}
+  .sub{font-size:13px;color:var(--muted);font-style:italic}
+  .stats{display:flex;gap:18px;font-size:15px;flex-wrap:wrap}
+  .stat b{font-size:18px}
+  .bar{width:140px;height:12px;background:#d9c59a;border:1px solid var(--ink);display:inline-block;vertical-align:middle}
+  .bar i{display:block;height:100%;background:var(--red);transition:width .3s}
+  main{display:grid;grid-template-columns:1fr 340px;gap:14px;margin-top:14px}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .panel{background:var(--paper);border:3px double var(--gold);padding:12px}
+  svg{width:100%;height:auto;display:block;background:var(--paper2);border:1px solid var(--muted)}
+  .city{cursor:pointer}
+  .city text{font-size:13px;pointer-events:none;font-family:Georgia,serif}
+  .city .ring{fill:none;stroke:var(--ink);stroke-width:3;opacity:0}
+  .city.sel .ring{opacity:1}
+  h2{margin:0 0 8px;font-size:18px;color:var(--red)}
+  button{font-family:inherit;font-size:14px;width:100%;text-align:left;padding:8px 10px;margin:4px 0;
+    background:#fff7e0;border:2px solid var(--ink);cursor:pointer}
+  button:hover:not(:disabled){background:#ffe9a8}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button small{display:block;color:var(--muted);font-size:12px}
+  #endDay{background:var(--red);color:#fff;text-align:center;font-weight:bold}
+  #endDay:hover{background:#7d1414}
+  .log{height:210px;overflow:auto;font-size:13px;background:#fff7e0;border:1px solid var(--muted);padding:6px 8px;margin-top:8px}
+  .log p{margin:3px 0}
+  .log .ev{color:var(--red)}
+  .log .good{color:var(--green)}
+  .info{font-size:14px;line-height:1.45}
+  .legend{font-size:12px;color:var(--muted);margin-top:6px}
+  #modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;z-index:9}
+  #modal .box{background:var(--paper);border:5px double var(--gold);max-width:560px;padding:24px 28px;text-align:center}
+  #modal h2{font-size:26px}
+  #modal button{text-align:center;width:auto;padding:10px 24px;margin-top:12px;background:var(--red);color:#fff}
+  .hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>☪ Sultan Barrack Han</h1>
+      <div class="sub">“Hatay soslu döner, Devlet-i Âliyye'nin resmî gıdasıdır.” — 1. Ferman</div>
+    </div>
+    <div class="stats">
+      <div class="stat">Gün <b id="day">1</b>/45</div>
+      <div class="stat">Hamle <b id="moves">3</b></div>
+      <div class="stat">🪙 Altın <b id="gold">0</b></div>
+      <div class="stat">🫙 Hatay Sosu <b id="sos">0</b></div>
+      <div class="stat">Halkın Öfkesi <span class="bar"><i id="ofkeBar"></i></span> <b id="ofke">0</b></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="panel">
+      <svg id="map" viewBox="0 0 960 440"></svg>
+      <div class="legend">Daire rengi: kırmızı = direniş, yeşil = döner sadakati. 🏭 = sos fabrikası. Hatay'dan (ya da %60+ illerden) uzaklaştıkça kervan pahalanır.</div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="panel">
+      <h2 id="selName">Bir vilayet seçin</h2>
+      <div class="info" id="selInfo">Haritadan bir şehre tıklayın, Sultanım.</div>
+      <div id="actions">
+        <button id="aKervan"></button>
+        <button id="aFerman"></button>
+        <button id="aAyran"></button>
+        <button id="aFabrika"></button>
+      </div>
+      <button id="endDay">⏳ Günü Bitir</button>
+      <div class="legend" style="margin-top:10px">
+        <b>Zafer:</b> Tüm vilayetler %75+ döner sadakati.<br>
+        <b>Mağlubiyet:</b> Öfke 100'e ulaşır ya da 45 gün dolar.
+      </div>
+    </div>
+  </main>
+</div>
+
+<div id="modal"><div class="box">
+  <h2 id="mTitle">Ferman-ı Döner</h2>
+  <p id="mText"></p>
+  <button id="mBtn">Tahta Çık</button>
+</div></div>
+
+<script>
+const REGIONS = [
+  {id:"hatay",    name:"Hatay",     x:532,y:396, rival:"—",                 resist:0.0, pop:3},
+  {id:"istanbul", name:"İstanbul",  x:185,y:111, rival:"balık ekmek",        resist:1.1, pop:6},
+  {id:"bursa",    name:"Bursa",     x:200,y:168, rival:"İskender",           resist:1.7, pop:3},
+  {id:"izmir",    name:"İzmir",     x:95, y:264, rival:"kumru",              resist:1.2, pop:4},
+  {id:"ankara",   name:"Ankara",    x:372,y:175, rival:"Ankara tava",        resist:0.9, pop:5},
+  {id:"konya",    name:"Konya",     x:354,y:297, rival:"etli ekmek",         resist:1.3, pop:3},
+  {id:"antalya",  name:"Antalya",   x:268,y:355, rival:"piyaz",              resist:0.9, pop:3},
+  {id:"adana",    name:"Adana",     x:478,y:340, rival:"Adana kebap",        resist:1.8, pop:3},
+  {id:"antep",    name:"Gaziantep", x:600,y:345, rival:"beyran & baklava",   resist:1.6, pop:3},
+  {id:"diyarbakir",name:"Diyarbakır",x:728,y:295,rival:"ciğer şiş",          resist:1.3, pop:3},
+  {id:"samsun",   name:"Samsun",    x:540,y:95,  rival:"Bafra pidesi",       resist:1.0, pop:2},
+  {id:"trabzon",  name:"Trabzon",   x:703,y:111, rival:"hamsi & kuymak",     resist:1.4, pop:2},
+  {id:"erzurum",  name:"Erzurum",   x:780,y:185, rival:"cağ kebabı",         resist:1.6, pop:2},
+  {id:"van",      name:"Van",       x:881,y:262, rival:"Van kahvaltısı",     resist:1.4, pop:2},
+];
+
+const VEZIR = [
+  "Vezir: “Sultanım, sos kâfi gelmezse halk ketçap ister, aman!”",
+  "Vezir: “Bursa'da tereyağı lobisi yine toplantıda, haber aldık.”",
+  "Vezir: “Washington telgraf çekti, ‘Tom, ne yapıyorsun?’ diyorlar.”",
+  "Vezir: “Lavaşa mı ekmek arası mı tartışması divanı ikiye böldü.”",
+  "Vezir: “Sultanım, ‘bol soslu’ fermanınız halkta heyecan uyandırdı.”",
+];
+
+const EVENTS = [
+  {t:"Bursa'da İskenderciler tereyağı mitingi yaptı!", f:s=>{bump("bursa",-15); s.ofke+=4;}, bad:true},
+  {t:"Adana'da 'acılı mı acısız mı' kavgası Hatay dönerini unutturdu.", f:s=>bump("adana",-12), bad:true},
+  {t:"Bir TikTok videosu viral: 'Hatay dürümünü ilk kez yedim, ağladım'.", f:s=>REGIONS.forEach(r=>bump(r.id,5)), bad:false},
+  {t:"Sos kazanında patlama! Sarayın mutfağı batırıldı.", f:s=>{s.sos=Math.max(0,s.sos-15);}, bad:true},
+  {t:"Ünlü bir futbolcu maç sonrası Hatay döneri yerken görüntülendi.", f:s=>{s.ofke-=6; bump(randRegion().id,10);}, bad:false},
+  {t:"Washington'dan sitem: 'Büyükelçilik bütçesi döner için değil.' Altın kesildi.", f:s=>{s.gold=Math.max(0,s.gold-25);}, bad:true},
+  {t:"Gaziantep'ten ültimatom: 'Mutfak başkenti biziz!'", f:s=>{bump("antep",-14); s.ofke+=3;}, bad:true},
+  {t:"Hataylı bir usta Ankara'da şube açtı, kuyruk köşeyi döndü.", f:s=>bump("ankara",12), bad:false},
+  {t:"Ramazan iftar sofralarına Hatay soslu döner ikram edildi.", f:s=>{s.ofke-=8;}, bad:false},
+  {t:"Karadeniz'de bir dayı: 'Hamsisiz döner olmaz!' Pide-hamsi ittifakı kuruldu.", f:s=>{bump("trabzon",-10); bump("samsun",-8);}, bad:true},
+  {t:"Hazine bir sos kervanı ele geçirdi (yoldaki tır devrildi, sos bize kaldı).", f:s=>{s.sos+=20;}, bad:false},
+];
+
+let S;
+function newGame(){
+  S = {day:1, moves:3, gold:80, sos:40, ofke:10, sel:null, over:false, ferman:{}};
+  REGIONS.forEach(r=>{ r.acc = r.id==="hatay"?100:Math.floor(Math.random()*8)+2; r.fab = r.id==="hatay"; });
+  document.getElementById("log").innerHTML="";
+  log("Sultan Barrack Han, Hatay'dan tahta çıktı. İlk ferman: <b>Herkes Hatay soslu döner yiyecek!</b>","good");
+  render();
+}
+
+const $ = id=>document.getElementById(id);
+const R = id=>REGIONS.find(r=>r.id===id);
+const randRegion = ()=>{const c=REGIONS.filter(r=>r.id!=="hatay");return c[Math.floor(Math.random()*c.length)];};
+function bump(id,v){const r=R(id); if(r.id==="hatay")return; r.acc=Math.max(0,Math.min(100,r.acc+v));}
+function log(msg,cls=""){const p=document.createElement("p");p.className=cls;p.innerHTML=`<i>G${S.day}</i> · ${msg}`;$("log").prepend(p);}
+
+function supplyDist(r){
+  const hubs = REGIONS.filter(h=>h.acc>=60 && h!==r);
+  let d = Infinity;
+  hubs.forEach(h=>{d=Math.min(d,Math.hypot(h.x-r.x,h.y-r.y));});
+  return d===Infinity?5:d/100;
+}
+function cost(r){
+  const d = supplyDist(r);
+  return {
+    kervan:{gold:Math.round(15+d*6), sos:10},
+    ferman:{gold:0, sos:5},
+    ayran:{gold:15, sos:0},
+    fabrika:{gold:60, sos:0},
+  };
+}
+function can(c){return S.moves>0 && S.gold>=c.gold && S.sos>=c.sos && !S.over;}
+function pay(c){S.gold-=c.gold; S.sos-=c.sos; S.moves--;}
+
+function act(kind){
+  const r = S.sel; if(!r||r.id==="hatay")return;
+  const c = cost(r)[kind]; if(!can(c))return;
+  pay(c);
+  if(kind==="kervan"){
+    const g = Math.round((14+Math.random()*10)/r.resist);
+    bump(r.id,g); log(`Döner kervanı ${r.name}'a ulaştı. Sadakat +${g}.`,"good");
+  }
+  if(kind==="ferman"){
+    const n = (S.ferman[r.id]||0)+1; S.ferman[r.id]=n;
+    const g = Math.round(30/r.resist);
+    const o = Math.round(6*r.resist + n*2);
+    bump(r.id,g); S.ofke+=o;
+    log(`📜 Ferman okundu: “${r.name} ahalisi ${r.rival} yerine Hatay döneri yiyecek!” Sadakat +${g}, öfke +${o}.`, "ev");
+  }
+  if(kind==="ayran"){
+    S.ofke-=7; bump(r.id,3);
+    log(`${r.name}'da bedava ayran dağıtıldı. Halk biraz serinledi (öfke −7).`,"good");
+  }
+  if(kind==="fabrika"){
+    r.fab = true;
+    log(`🏭 ${r.name}'da Hatay Sosu fabrikası açıldı! Günlük +6 sos.`,"good");
+  }
+  S.ofke = Math.max(0,S.ofke);
+  checkEnd(); render();
+}
+
+function endDay(){
+  if(S.over)return;
+  // gelir
+  const loyal = REGIONS.filter(r=>r.acc>=50);
+  const g = 15 + loyal.reduce((a,r)=>a+r.pop*4,0);
+  const s = 6 + REGIONS.filter(r=>r.fab).length*6;
+  S.gold+=g; S.sos+=s;
+  // rakip yemeklerin çekimi
+  REGIONS.forEach(r=>{ if(r.id!=="hatay" && r.acc<100){ bump(r.id, -Math.round(r.resist*(1+Math.random()*2))); }});
+  // öfke doğal olarak sönümlenir, ama kararsız iller kaynar
+  const undecided = REGIONS.filter(r=>r.acc>=25 && r.acc<60).length;
+  S.ofke += undecided*0.8 - 3;
+  S.ofke = Math.max(0,Math.round(S.ofke));
+  S.day++; S.moves=3;
+  log(`Hazineye +${g} altın, kazanlara +${s} sos girdi.`);
+  if(Math.random()<0.55){
+    const e = EVENTS[Math.floor(Math.random()*EVENTS.length)];
+    e.f(S); S.ofke=Math.max(0,Math.round(S.ofke));
+    log("⚡ "+e.t, e.bad?"ev":"good");
+  } else if(Math.random()<0.4){
+    log(VEZIR[Math.floor(Math.random()*VEZIR.length)]);
+  }
+  checkEnd(); render();
+}
+
+function checkEnd(){
+  if(S.over)return;
+  if(S.ofke>=100){
+    return finish("İsyan! 🔥",
+      `Halk saray kapısına dayandı: “Biz ${pick(["İskender","Adana kebap","kumru","etli ekmek"])} isteriz!” `+
+      `Sultan Barrack Han tahttan indirildi ve sessizce büyükelçilik binasına geri döndü. Mutfakta hâlâ bir kavanoz Hatay sosu duruyor.`);
+  }
+  if(REGIONS.every(r=>r.acc>=75)){
+    return finish("Döner İmparatorluğu! 🥙",
+      `${S.day}. günde tüm vilayetler Hatay soslu dönere biat etti. Bursa bile tereyağını bıraktı (en azından salı günleri). `+
+      `Tarih kitapları bu döneme “Sos Devri” diyecek.`);
+  }
+  if(S.day>45){
+    const n = REGIONS.filter(r=>r.acc>=75).length;
+    return finish("Görev Süresi Doldu ⌛",
+      `Washington seni geri çağırdı. ${n}/${REGIONS.length} vilayet Hatay dönerine sadık kaldı. Kalanlar hâlâ kendi yemeklerinde ısrarcı.`);
+  }
+}
+function pick(a){return a[Math.floor(Math.random()*a.length)];}
+function finish(t,txt){S.over=true; $("mTitle").textContent=t; $("mText").textContent=txt; $("mBtn").textContent="Yeniden Tahta Çık"; $("modal").classList.remove("hidden");}
+
+function color(acc){
+  // kırmızı -> sarı -> yeşil
+  const h = Math.round(acc*1.2);
+  return `hsl(${h},55%,45%)`;
+}
+
+function render(){
+  $("day").textContent=Math.min(S.day,45); $("moves").textContent=S.moves;
+  $("gold").textContent=S.gold; $("sos").textContent=S.sos;
+  $("ofke").textContent=S.ofke; $("ofkeBar").style.width=Math.min(100,S.ofke)+"%";
+
+  const svg=$("map");
+  svg.innerHTML = `<path d="M40,120 Q120,60 230,90 Q380,60 560,70 Q720,60 860,110 Q930,170 920,280 Q900,330 820,330 Q700,360 600,380 Q560,430 520,420 Q470,370 380,360 Q270,390 180,340 Q80,320 50,260 Q20,190 40,120 Z" fill="#e2cf9f" stroke="#a88a5a" stroke-width="2"/>`;
+  REGIONS.forEach(r=>{
+    const g=document.createElementNS("http://www.w3.org/2000/svg","g");
+    g.setAttribute("class","city"+(S.sel===r?" sel":""));
+    const rad = 14 + r.pop*2.5;
+    g.innerHTML = `
+      <circle class="ring" cx="${r.x}" cy="${r.y}" r="${rad+6}"/>
+      <circle cx="${r.x}" cy="${r.y}" r="${rad}" fill="${color(r.acc)}" stroke="#2a1a10" stroke-width="1.5"/>
+      <text x="${r.x}" y="${r.y+4}" text-anchor="middle" fill="#fff" font-weight="bold">${r.acc}%</text>
+      <text x="${r.x}" y="${r.y-rad-6}" text-anchor="middle" fill="#2a1a10">${r.name}${r.fab?" 🏭":""}</text>`;
+    g.onclick=()=>{S.sel=r; render();};
+    svg.appendChild(g);
+  });
+
+  const r=S.sel;
+  const btns={aKervan:"kervan",aFerman:"ferman",aAyran:"ayran",aFabrika:"fabrika"};
+  if(!r){
+    $("selName").textContent="Bir vilayet seçin";
+    $("selInfo").innerHTML="Haritadan bir şehre tıklayın, Sultanım.";
+    Object.keys(btns).forEach(b=>{$(b).disabled=true;});
+  } else if(r.id==="hatay"){
+    $("selName").textContent="Hatay — Payitaht";
+    $("selInfo").innerHTML="Sosun anavatanı. Burada ikna edilecek kimse yok; herkes zaten bol soslu istiyor.";
+    Object.keys(btns).forEach(b=>{$(b).disabled=true;});
+  } else {
+    const c=cost(r);
+    $("selName").textContent=r.name;
+    $("selInfo").innerHTML=`Döner sadakati: <b>${r.acc}%</b><br>Rakip yemek: <b>${r.rival}</b><br>Direniş: <b>${"🛡".repeat(Math.round(r.resist*2))}</b>`;
+    $("aKervan").innerHTML=`🥙 Döner Kervanı Gönder<small>${c.kervan.gold} altın, ${c.kervan.sos} sos · sadakat ↑</small>`;
+    $("aFerman").innerHTML=`📜 Ferman Yayınla<small>${c.ferman.sos} sos · büyük sadakat ↑, öfke ↑↑ (her fermanda artar)</small>`;
+    $("aAyran").innerHTML=`🥛 Bedava Ayran Dağıt<small>${c.ayran.gold} altın · öfke −7</small>`;
+    $("aFabrika").innerHTML=`🏭 Sos Fabrikası Kur<small>${c.fabrika.gold} altın · %60+ sadakat gerekir · +6 sos/gün</small>`;
+    $("aKervan").disabled=!can(c.kervan);
+    $("aFerman").disabled=!can(c.ferman);
+    $("aAyran").disabled=!can(c.ayran);
+    $("aFabrika").disabled=!can(c.fabrika)||r.fab||r.acc<60;
+  }
+}
+
+$("aKervan").onclick=()=>act("kervan");
+$("aFerman").onclick=()=>act("ferman");
+$("aAyran").onclick=()=>act("ayran");
+$("aFabrika").onclick=()=>act("fabrika");
+$("endDay").onclick=endDay;
+$("mBtn").onclick=()=>{$("modal").classList.add("hidden"); newGame();};
+
+$("mText").textContent="Yıl 2026. ABD Büyükelçisi Tom Barrack, bir sabah uyanır ve kendini Osmanlı tahtında bulur. Tek bir hayali vardır: 85 milyonun sofrasına Hatay soslu döner. Kervan gönder, ferman yayınla, ayranla gönülleri serinlet — ama halkın öfkesini taşırma!";
+newGame();
+</script>
+</body>
+</html>

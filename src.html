@@ -1038,9 +1038,28 @@ for(const sx of [-1,1]) mesh(new THREE.BoxGeometry(.08,2.7,.09), GOLD, sx*.72,0,
 const armL=limb(.32,1.35,.36,NAVY,-.75,2.95,0,body), armR=limb(.32,1.35,.36,NAVY,.75,2.95,0,body);
 mesh(new THREE.SphereGeometry(.18,8,8), M(SKIN), 0,-1.42,0,armL);
 mesh(new THREE.SphereGeometry(.18,8,8), M(SKIN), 0,-1.42,0,armR);
+// Hatay soslu döner: kızarmış soslu lavaş, iki ucundan et, patates ve sos taşar (ekseni x boyunca)
+const DURUM=new THREE.Group();
+{
+  const lavas=canvasTex(512,256,(g,W,H)=>{ const l=g.createLinearGradient(0,0,W,0); l.addColorStop(0,"#c9662a"); l.addColorStop(.5,"#e08a3e"); l.addColorStop(1,"#c9662a"); g.fillStyle=l; g.fillRect(0,0,W,H);
+    for(let i=0;i<260;i++){ g.fillStyle=`rgba(${pickR(["255,186,96","196,66,20","240,130,50"])},${rnd(.15,.45)})`; g.beginPath(); g.ellipse(rnd(0,W),rnd(0,H),rnd(5,26),rnd(3,10),rnd(-.5,.5),0,7); g.fill(); }
+    for(let k=0;k<9;k++) for(let i=0;i<15;i++){ g.fillStyle=`rgba(74,26,8,${rnd(.3,.75)})`; g.beginPath(); g.ellipse(30+k*56+rnd(-9,9),rnd(0,H),rnd(4,11),rnd(3,12),rnd(0,3),0,7); g.fill(); }        // ızgara izi
+    for(let i=0;i<150;i++){ g.fillStyle=pickR(["#a81c0c","#d8341f","#5f1206"]); g.fillRect(rnd(0,W),rnd(0,H),rnd(2,6),rnd(2,5)); }                       // pul biber
+    g.strokeStyle="rgba(90,34,10,.75)"; g.lineWidth=7; g.beginPath(); g.moveTo(0,40); g.bezierCurveTo(W*.3,64,W*.6,22,W,48); g.stroke(); });           // lavaşın kapanış kıvrımı
+  const pts=[[.2,-.62],[.265,-.6],[.285,-.5],[.275,-.2],[.29,.1],[.275,.4],[.285,.52],[.265,.6],[.2,.62]].map(([r,y])=>new THREE.Vector2(r,y));
+  const dis=mesh(new THREE.LatheGeometry(pts,18).rotateZ(Math.PI/2),new THREE.MeshStandardMaterial({map:lavas,roughness:.42,side:THREE.DoubleSide,emissive:0x2a0e02}),0,0,0,DURUM);
+  const ic=[], add=(geo,c,x,y,z,rx,ry,rz)=>{ const m=new THREE.Mesh(geo,M(c)); m.position.set(x,y,z); m.rotation.set(rx,ry,rz); m.updateMatrix(); ic.push(bakedGeo(m,m.matrix)); };
+  for(const u of [-1,1]){ add(new THREE.CylinderGeometry(.225,.225,.1,14).rotateZ(Math.PI/2),0xb5441a,u*.56,0,0,0,0,0);                              // sosa bulanmış iç
+    for(let i=0;i<9;i++){ const a=i*2.4, r=.05+.13*Math.sqrt(i/9); add(new THREE.BoxGeometry(.16,.1,.045),[0x8a3d18,0xa5532a,0xc4602a][i%3],u*(.62+(i%3)*.025),Math.cos(a)*r,Math.sin(a)*r,a,u*.3*Math.sin(a),.3*Math.cos(a*2)); }
+    for(let i=0;i<4;i++){ const a=i*1.7+.6; add(new THREE.BoxGeometry(.22,.05,.05),0xffd257,u*(.66+i*.012),Math.cos(a)*.11,Math.sin(a)*.11,a,u*.25,.2-i*.12); }   // patates
+    add(new THREE.BoxGeometry(.1,.09,.02),0x5fa03a,u*.68,.13,.03,.4,0,.3); add(new THREE.BoxGeometry(.1,.09,.02),0x5fa03a,u*.67,-.1,-.09,1.4,0,.2); add(new THREE.SphereGeometry(.05,8,6),0xd8341f,u*.68,-.03,.14,0,0,0);
+    add(new THREE.SphereGeometry(.075,10,8).scale(.8,1.5,.8),0xe2521c,u*.6,-.25,.04,0,0,0); }                                                         // damlayan sos
+  mesh(mergeGeometries(ic),new THREE.MeshStandardMaterial({vertexColors:true,roughness:.4,emissive:0x1c0800}),0,0,0,DURUM); dis.castShadow=true;
+}
+function makeDurum(yaw){ const g=new THREE.Group(); g.add(DURUM.clone()); g.scale.set(1.45,.95,.95); g.rotation.y=yaw+.4; scene.add(g); return g; }                                // enine uçar ki dolgusu görünsün
 // elde tutulan yiyecek (seçili silaha göre değişir)
 const handItems=[
-  (()=>{ const m=mesh(new THREE.CylinderGeometry(.13,.13,.6,10), M(0xf1d9a0), 0,-1.5,.2,armR); m.rotation.x=Math.PI/2; return m; })(),
+  (()=>{ const m=DURUM.clone(); m.scale.setScalar(.72); m.position.set(0,-1.5,.26); m.rotation.set(0,-Math.PI/2+.25,0); armR.add(m); return m; })(),
   (()=>{ const m=mesh(new THREE.CylinderGeometry(.3,.3,.12,16), M(0xe07a1a), 0,-1.5,.22,armR); return m; })(),
   (()=>{ const m=mesh(new THREE.CylinderGeometry(.36,.36,.05,16), M(0xd9a55a), 0,-1.5,.22,armR); return m; })(),
   (()=>{ const m=mesh(new THREE.SphereGeometry(.2,12,10), new THREE.MeshStandardMaterial({color:0xc81a10,roughness:.35}), 0,-1.55,.22,armR); m.scale.y=1.35; return m; })(),
@@ -1406,8 +1425,6 @@ const WEAPONS=[
   {id:"ekmek", name:"Biberli Ekmek",    short:"Biberli", cost:2, cd:.5,  unlock:2, info:"Frizbi gibi dümdüz uçar, yolundaki 4 kişiyi deler"},
   {id:"biber", name:"Pul Biber Bombası",short:"Pul biber", cost:4, cd:1.1, unlock:3, info:"7 m patlama: 3 hasar, herkesi savurur"},
 ];
-const dürümGeo=new THREE.CylinderGeometry(.16,.16,.8,10);
-const dürümMat=new THREE.MeshStandardMaterial({color:0xf1d9a0,roughness:.6});
 function group(...parts){ const g=new THREE.Group(); parts.forEach(p=>g.add(p)); scene.add(g); return g; }
 function part(geo,mat,x=0,y=0,z=0){ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.castShadow=true; return m; }
 function makeKunefe(){ return group(
@@ -1490,7 +1507,7 @@ function throwDürüm(){
   }
   state.sos-=w.cost; state.cooldown=w.cd;
   const {dir,start,v,grav,life,pierce}=shot(w);
-  const m=w.id==="durum"?mesh(dürümGeo,dürümMat):w.id==="kunefe"?makeKunefe():w.id==="ekmek"?makeEkmek():makeBiber();
+  const m=w.id==="durum"?makeDurum(Math.atan2(dir.x,dir.z)):w.id==="kunefe"?makeKunefe():w.id==="ekmek"?makeEkmek():makeBiber();
   m.position.copy(start);
   projectiles.push({m,v,grav,life,pierce,w:w.id,hits:new Set()});
   armThrow=0.25; aimT=.8; ses("at");
@@ -1707,7 +1724,7 @@ function agaBrain(dt){
   if(golem.swing>0){                                              // bıçağı kaldırdı: kaçmak için yarım saniyen var
     golem.swing-=dt; golem.g.rotation.y=Math.atan2(dx,dz); animateLimbs(golem,0,0); golem.aR.rotation.x=-2.9+Math.max(0,.12-golem.swing)*18;
     if(golem.swing<=0){ golem.restT=.9; shake=Math.max(shake,.3); burst(p.x+dx/d*2.4,.6,p.z+dz/d*2.4,0xffe066,18);
-      if(d<4.6&&player.position.y<3){
+      if(d<4.6&&player.position.y<3&&clearLine(p.x,p.z,player.position.x,player.position.z,0,3)){
         const stolen=Math.floor(Math.min(state.sos,5)); state.hp-=AGA_HIT+golem.level*3; state.sos-=stolen; state.invuln=.5; shake=.55; ses("agavur");
         moveWithCollision(player.position,dx/d*4,dz/d*4,.7); state.vy=8; state.onGround=false; burst(player.position.x,2.5,player.position.z,0xffe066,25);
         feed(`Ağa vurdu: −${AGA_HIT+golem.level*3} can${stolen?`, ${stolen} sos çaldı`:""}`); } }
@@ -1852,7 +1869,7 @@ function updateHelpers(dt){
   }
   if(!best) return;
   state.allyT=Math.max(1,2.6-guards.length*.16);                                     // muhafız arttıkça daha sık, en çok saniyede bir
-  const m=mesh(dürümGeo,dürümMat), start=best.g.g.position, t=Math.max(.05,(best.d-1)/26);
+  const m=makeDurum(Math.atan2(best.dx,best.dz)), start=best.g.g.position, t=Math.max(.05,(best.d-1)/26);
   m.position.set(start.x+best.dx,2.8,start.z+best.dz); best.g.g.rotation.y=Math.atan2(best.dx,best.dz);
   projectiles.push({m,v:new THREE.Vector3(best.dx*26,(best.f.ty-2.8)/t+10*t,best.dz*26),grav:20,life:1.6,pierce:0,w:"durum",ally:true,hits:new Set()});
 }
@@ -2122,7 +2139,8 @@ function update(dt){
       else if(dist<want-3){ vx=-toP.x/dist*n.speed*.7; vz=-toP.z/dist*n.speed*.7; sp=n.speed*.7; }
       else { const side=Math.sin(n.t*.8)>0?1:-1; vx=-toP.z/dist*n.speed*.5*side; vz=toP.x/dist*n.speed*.5*side; sp=n.speed*.5; }
       n.fireT-=dt;
-      if(n.fireT<=0 && dist<35 && state.running){ throwButter(n); n.fireT=(n.kind==="boss"?0.7:1.4)+Math.random()*0.9; }
+      if(n.fireT<=0 && dist<35 && state.running && !clearLine(p.x,p.z,player.position.x,player.position.z,.2,2.2)) n.fireT=.35;      // görmeden ateş etmez
+      else if(n.fireT<=0 && dist<35 && state.running){ throwButter(n); n.fireT=(n.kind==="boss"?0.7:1.4)+Math.random()*0.9; }
     }
     if(n.slow>0){ n.slow-=dt; vx*=.35; vz*=.35; sp*=.35; }
     const ox=p.x, oz=p.z;
@@ -2140,7 +2158,8 @@ function update(dt){
   for(let i=projectiles.length-1;i>=0;i--){
     const pr=projectiles[i], P=pr.m.position;
     pr.v.y-=pr.grav*dt; P.addScaledVector(pr.v,dt); pr.life-=dt;
-    if(pr.w==="ekmek") pr.m.rotation.y+=dt*24; else { pr.m.rotation.x+=dt*12; pr.m.rotation.z+=dt*5; }
+    if(pr.w==="durum"){ pr.m.children[0].rotation.x+=dt*9; pr.iz=(pr.iz||0)-dt; if(pr.iz<=0){ pr.iz=pr.ally?.12:.05; burst(P.x,P.y-.2,P.z,0xe2521c,1); } }   // arkasında sos damlaları
+    else if(pr.w==="ekmek") pr.m.rotation.y+=dt*24; else { pr.m.rotation.x+=dt*12; pr.m.rotation.z+=dt*5; }
     let done=false;
     const targets=[];
     if(foe() && !pr.hits.has(golem) && Math.hypot(P.x-golem.g.position.x,P.z-golem.g.position.z)<2.2 && P.y<7) targets.push(golem);
@@ -2151,7 +2170,7 @@ function update(dt){
     }
     for(const t of targets){
       if(pr.w==="ekmek"){ pr.hits.add(t); ses("isabet",P.x,P.z); hitTarget(t,1,.3); burst(P.x,P.y,P.z,0xd9a55a,6); if(pr.hits.size>=pr.pierce){ done=true; break; } }
-      else { done=true; if(pr.w==="durum"){ ses("isabet",P.x,P.z); hitTarget(t,1,.35); burst(P.x,P.y,P.z,0xd9441a,8); } break; }
+      else { done=true; if(pr.w==="durum"){ ses("isabet",P.x,P.z); hitTarget(t,1,.35); burst(P.x,P.y,P.z,0xe2521c,9); burst(P.x,P.y,P.z,0xffd257,3); } break; }
     }
     const hitWorld = P.y<0.15 || blocked(P.x,P.z,0,P.y);
     if(done || hitWorld || pr.life<=0){
@@ -2168,8 +2187,9 @@ function update(dt){
     b.v.y-=20*dt; b.m.position.addScaledVector(b.v,dt); b.m.rotation.y+=dt*8; b.life-=dt;
     const d=Math.hypot(b.m.position.x-player.position.x,b.m.position.z-player.position.z);
     let done=b.life<=0||b.m.position.y<0;
-    const ry=b.m.position.y-player.position.y;
-    if(d<(b.big?1.9:1.1) && ry<(b.big?5:4.5) && ry>(b.big?-.6:0)){
+    const ry=b.m.position.y-player.position.y, duvar=blocked(b.m.position.x,b.m.position.z,b.big?.3:.1,b.m.position.y);      // binaya çarpan tereyağı orada dağılır
+    if(duvar){ done=true; burst(b.m.position.x-b.v.x*dt*2,b.m.position.y,b.m.position.z-b.v.z*dt*2,0xffe066,7); }
+    else if(d<(b.big?1.9:1.1) && ry<(b.big?5:4.5) && ry>(b.big?-.6:0)){
       done=true;
       if(state.invuln<=0){
         state.hp-=b.dmg; state.invuln=.4; ses("tereyagi");
